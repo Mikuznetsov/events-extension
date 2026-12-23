@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+<ruleset name="Events Extension">
+	<description>WordPress Coding Standards and PHP 8.3+ compatibility rules for Events Extension.</description>
+
+	<arg name="basepath" value="."/>
+	<arg name="colors"/>
+	<arg value="sp"/>
+
+	<file>events-extension.php</file>
+	<file>uninstall.php</file>
+	<file>includes</file>
+
+	<exclude-pattern>vendor/*</exclude-pattern>
+	<exclude-pattern>node_modules/*</exclude-pattern>
+
+	<config name="minimum_wp_version" value="7.2"/>
+	<config name="testVersion" value="8.3-"/>
+
+	<rule ref="WordPress-Core"/>
+	<rule ref="WordPress.Security"/>
+	<rule ref="WordPress.DB"/>
+	<rule ref="PHPCompatibilityWP"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="events-extension"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="evext"/>
+				<element value="Events_Extension"/>
+			</property>
+		</properties>
+	</rule>
+</ruleset>

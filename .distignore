@@ -1,0 +1,12 @@
+/.git
+/.github
+/.agents
+/AGENTS.md
+/phpcs.xml.dist
+/tools
+/.gitignore
+/.distignore
+.DS_Store
+Thumbs.db
+/vendor
+/node_modules
