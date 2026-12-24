@@ -15,7 +15,7 @@
     "wp-coding-standards/wpcs": "^3.1"
   },
   "scripts": {
-    "lint": "@php -r \"$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator('.')); foreach ($it as $f) { $p = str_replace('\\\\', '/', $f->getPathname()); if ($f->isFile() && $f->getExtension() === 'php' && !str_contains($p, '/vendor/') && !str_contains($p, '/node_modules/') && !str_contains($p, '/.phpstan.cache/') && !str_contains($p, '/dist/')) { passthru(PHP_BINARY . ' -l ' . escapeshellarg($f->getPathname()), $code); if ($code !== 0) exit($code); } }\"",
+    "lint": "@php tools/lint.php",
     "cs": "phpcs",
     "cs-fix": "phpcbf",
     "stan": "phpstan analyse --memory-limit=512M",
