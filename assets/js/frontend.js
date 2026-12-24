@@ -1,8 +1,5 @@
 /**
- * AJAX-подгрузка ближайших событий без jQuery.
- *
- * Работает независимо для каждого контейнера `.evext-events` на странице
- * и защищает кнопку «Показать больше» от двойных кликов.
+ * Изолированная AJAX-подгрузка карточек для каждого блока `.evext-events` на странице.
  */
 ( function () {
 	'use strict';
@@ -14,13 +11,6 @@
 		return;
 	}
 
-	/**
-	 * Показывает или скрывает статусное сообщение для скринридеров и пользователя.
-	 *
-	 * @param {HTMLElement|null} statusEl Элемент `.evext-status`.
-	 * @param {string}           message  Текст сообщения.
-	 * @param {boolean}          isError  Флаг ошибки.
-	 */
 	function setStatus( statusEl, message, isError ) {
 		if ( ! statusEl ) {
 			return;
@@ -32,9 +22,7 @@
 	}
 
 	/**
-	 * Инициализирует обработчик кнопки для конкретного блока шорткода.
-	 *
-	 * @param {HTMLElement} container Контейнер `.evext-events`.
+	 * Вешает обработчик пагинации на конкретный инстанс шорткода с защитой от двойного клика.
 	 */
 	function initContainer( container ) {
 		const listEl = container.querySelector( '.evext-list' );

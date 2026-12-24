@@ -1,4 +1,4 @@
-# Events Extension (`events-extension`)
+# Events Manager (`events-extension`)
 
 Мини-плагин WordPress для управления событиями на **нативных API ядра WordPress** — без ACF, Pods, Metaboxes, Composer в рантайме и без jQuery.
 
@@ -25,7 +25,7 @@
 ## Установка
 
 1. Скопируйте папку `events-extension` в `wp-content/plugins/`.
-2. Активируйте плагин **Events Extension** в `wp-admin → Плагины`.
+2. Активируйте плагин **Events Manager** в `wp-admin → Плагины`.
 3. Создайте события в разделе **События** и добавьте шорткод `[events_list]` на нужную страницу.
 
 ## Использование шорткода

@@ -1,4 +1,4 @@
-# WP-CLI команды для тестирования Events Extension
+# WP-CLI команды для тестирования Events Manager
 
 Все команды ниже безопасны для Windows `cmd.exe` (LocalWP Site Shell) — без bash-комментариев `#` и без одинарных кавычек вокруг JSON.
 

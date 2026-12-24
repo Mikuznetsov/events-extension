@@ -5,12 +5,14 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  lint:
+  quality:
+    name: PHP ${{ matrix.php }} (Lint, WPCS, PHPStan)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -30,6 +32,26 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           coverage: none
+          tools: composer:v2
 
-      - name: PHP syntax check
-        run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
+      - name: Validate Composer metadata
+        run: composer validate --strict --no-check-publish
+
+      - name: Install dev dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Run quality checks (PHP Lint + WPCS + PHPStan)
+        run: composer check
+
+      - name: Build clean production ZIP
+        if: matrix.php == '8.3'
+        run: composer zip
+
+      - name: Upload production ZIP artifact
+        if: matrix.php == '8.3'
+        uses: actions/upload-artifact@v4
+        with:
+          name: events-extension-release
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 7

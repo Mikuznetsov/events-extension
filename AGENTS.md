@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## Project
-Repository for the **Events Extension** (`events-extension`) WordPress plugin.
+Repository for the **Events Manager** (`events-extension`) WordPress plugin.
 It registers CPT `event` with native meta fields, admin meta box, `[events_list]` shortcode, nonce-protected AJAX pagination, and Yandex/Google map embeds.
 
 ## Technical baseline

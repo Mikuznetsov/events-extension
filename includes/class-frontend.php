@@ -1,9 +1,6 @@
 <?php
 /**
- * Фронтенд-рендеринг шорткода [events_list], выборка ближайших событий и карты.
- *
- * Ассеты регистрируются заранее, а подключаются строго на тех страницах,
- * где реально отрендерен шорткод.
+ * Рендеринг шорткода [events_list], выборка предстоящих событий и формирование карт.
  *
  * @package Events_Extension
  */
@@ -20,77 +17,27 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-/**
- * Класс публичной части плагина Events Extension.
- */
 final class Frontend {
 
-	/**
-	 * Имя шорткода для вывода списка событий.
-	 */
-	public const SHORTCODE = 'events_list';
-
-	/**
-	 * Количество событий на одну страницу/порцию подгрузки по умолчанию.
-	 */
+	public const SHORTCODE        = 'events_list';
 	public const DEFAULT_PER_PAGE = 3;
+	public const MAX_PER_PAGE     = 20;
+	public const ALLOWED_MAPS     = array( 'yandex', 'google', 'none' );
 
-	/**
-	 * Верхний предел выборки на запрос (защита от перегрузки БД через параметры).
-	 */
-	public const MAX_PER_PAGE = 20;
-
-	/**
-	 * Допустимые провайдеры встроенных карт.
-	 */
-	public const ALLOWED_MAPS = array( 'yandex', 'google', 'none' );
-
-	/**
-	 * Хэндл стилей и скрипта фронтенда.
-	 */
 	private const ASSET_HANDLE = 'evext-frontend';
 
-	/**
-	 * Флаг однократной регистрации CSS/JS-ассетов.
-	 *
-	 * Нужен, чтобы безопасно вызывать register_assets() лениво из шорткода
-	 * в блочных темах (FSE), не дублируя регистрацию на wp_enqueue_scripts.
-	 *
-	 * @var bool
-	 */
 	private bool $assets_registered = false;
+	private bool $assets_localized  = false;
 
-	/**
-	 * Флаг однократной локализации JS-конфига при нескольких шорткодах на странице.
-	 *
-	 * @var bool
-	 */
-	private bool $assets_localized = false;
-
-	/**
-	 * Регистрирует шорткод и отложенную регистрацию CSS/JS-ассетов.
-	 *
-	 * @return void
-	 */
 	public function register(): void {
 		add_action( 'init', array( $this, 'register_shortcode' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_assets' ) );
 	}
 
-	/**
-	 * Регистрирует шорткод `[events_list]`.
-	 *
-	 * @return void
-	 */
 	public function register_shortcode(): void {
 		add_shortcode( self::SHORTCODE, array( $this, 'render_shortcode' ) );
 	}
 
-	/**
-	 * Регистрирует (но не подключает глобально) CSS и JS фронтенда.
-	 *
-	 * @return void
-	 */
 	public function register_assets(): void {
 		if ( $this->assets_registered ) {
 			return;
@@ -124,15 +71,11 @@ final class Frontend {
 	}
 
 	/**
-	 * Подключает ассеты и передаёт конфигурацию AJAX только там, где есть шорткод.
-	 *
-	 * @return void
+	 * Подключает ассеты только на страницах с шорткодом.
+	 * В FSE-темах шорткоды выполняются до `wp_enqueue_scripts`, поэтому при необходимости
+	 * выполняем ленивую регистрацию хэндлов прямо перед enqueue/localize.
 	 */
 	private function enqueue_assets(): void {
-		// В блочных темах (FSE) template-canvas.php вызывает get_the_block_template_html()
-		// и шорткоды ДО wp_head() / wp_enqueue_scripts. Ленивая регистрация гарантирует,
-		// что хэндлы уже существуют для wp_enqueue_* и wp_localize_script() в обеих
-		// архитектурах (FSE и Classic), при нулевой загрузке на страницах без шорткода.
 		if ( ! wp_style_is( self::ASSET_HANDLE, 'registered' ) || ! wp_script_is( self::ASSET_HANDLE, 'registered' ) ) {
 			$this->register_assets();
 		}
@@ -164,15 +107,8 @@ final class Frontend {
 	}
 
 	/**
-	 * Строит WP_Query для получения ближайших опубликованных событий.
-	 *
-	 * Использует `wp_date( 'Y-m-d' )` с учётом часового пояса из настроек WordPress
-	 * и детерминированную сортировку `(event_date ASC, ID ASC)`, чтобы события
-	 * с одинаковой датой не дублировались между страницами AJAX-пагинации.
-	 *
-	 * @param int $paged    Номер страницы (начиная с 1).
-	 * @param int $per_page Количество записей на страницу.
-	 * @return WP_Query
+	 * Выборка ближайших опубликованных событий (`event_date >= сегодня` по часовому поясу WP).
+	 * Сортировка `(event_date ASC, ID ASC)` фиксирует порядок записей с одинаковой датой между страницами AJAX.
 	 */
 	public static function query_upcoming_events( int $paged = 1, int $per_page = self::DEFAULT_PER_PAGE ): WP_Query {
 		$safe_paged    = max( 1, $paged );
@@ -184,12 +120,15 @@ final class Frontend {
 			'post_status'    => 'publish',
 			'posts_per_page' => $safe_per_page,
 			'paged'          => $safe_paged,
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 			'meta_key'       => Post_Type::META_DATE,
 			'meta_type'      => 'DATE',
 			'orderby'        => array(
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 				'meta_value' => 'ASC',
 				'ID'         => 'ASC',
 			),
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 			'meta_query'     => array(
 				array(
 					'key'     => Post_Type::META_DATE,
@@ -200,27 +139,13 @@ final class Frontend {
 			),
 		);
 
-		/**
-		 * Позволяет изменить аргументы запроса ближайших событий.
-		 *
-		 * @param array<string, mixed> $args          Аргументы WP_Query.
-		 * @param int                  $safe_paged    Номер запрашиваемой страницы.
-		 * @param int                  $safe_per_page Количество записей на страницу.
-		 */
 		$args = (array) apply_filters( 'evext_upcoming_query_args', $args, $safe_paged, $safe_per_page );
 
 		return new WP_Query( $args );
 	}
 
 	/**
-	 * Преобразует дату из ISO `Y-m-d` в читаемый формат `дд.мм.гггг` с часовым поясом WP.
-	 *
-	 * Для даты без времени часовой пояс сам день не меняет, но связка `wp_timezone()` +
-	 * `wp_date()` нужна для единого WP API: исключает сдвиг ±1 день при конвертации через
-	 * timestamp и даёт локализацию/готовность к форматам с месяцем (`j F Y`) или временем.
-	 *
-	 * @param string $iso_date Дата в формате `Y-m-d`.
-	 * @return string Дата в формате `d.m.Y` или исходное значение, если формат не распознан.
+	 * Форматирует ISO `Y-m-d` в `d.m.Y` через `!Y-m-d` + `wp_timezone()`, исключая сдвиг ±1 день относительно UTC.
 	 */
 	public static function format_event_date( string $iso_date ): string {
 		$clean = Post_Type::sanitize_date( $iso_date );
@@ -241,12 +166,6 @@ final class Frontend {
 		return is_string( $formatted ) ? $formatted : $date->format( 'd.m.Y' );
 	}
 
-	/**
-	 * Нормализует провайдера карты к одному из разрешённых значений.
-	 *
-	 * @param string $provider Значение провайдера (`yandex`, `google` или `none`).
-	 * @return string
-	 */
 	public static function normalize_map_provider( string $provider ): string {
 		$normalized = strtolower( sanitize_key( $provider ) );
 
@@ -254,26 +173,14 @@ final class Frontend {
 			$normalized = 'yandex';
 		}
 
-		/**
-		 * Позволяет переопределить провайдер карт для вывода событий.
-		 *
-		 * @param string $normalized Имя провайдера (`yandex`, `google`, `none`).
-		 */
 		$filtered = (string) apply_filters( 'evext_map_provider', $normalized );
 
 		return in_array( $filtered, self::ALLOWED_MAPS, true ) ? $filtered : 'yandex';
 	}
 
 	/**
-	 * Формирует безопасный URL для встроенного iframe Яндекс или Google-карты.
-	 *
-	 * Важно: виджет Яндекс.Карт ожидает порядок координат `долгота,широта` (lon,lat),
-	 * тогда как стандартно люди вводят `широта,долгота` (lat,lng) — здесь делаем разворот.
-	 *
-	 * @param string $place    Адрес или название места.
-	 * @param string $coords   Координаты `lat,lng` (может быть пусто).
-	 * @param string $provider Провайдер (`yandex`, `google`, `none`).
-	 * @return string Готовый URL для iframe или пустая строка.
+	 * Собирает embed URL карты. Виджет Яндекс.Карт принимает координаты в порядке `lon,lat`,
+	 * поэтому входные `lat,lng` для него разворачиваются.
 	 */
 	public static function build_map_embed_url( string $place, string $coords, string $provider ): string {
 		$safe_provider = self::normalize_map_provider( $provider );
@@ -295,25 +202,9 @@ final class Frontend {
 			$url = 'https://yandex.ru/map-widget/v1/?mode=search&text=' . rawurlencode( $safe_place ) . '&z=15';
 		}
 
-		/**
-		 * Позволяет заменить или отключить embed URL карты для конкретного события.
-		 *
-		 * @param string $url           Сформированный URL.
-		 * @param string $safe_provider Провайдер карты.
-		 * @param string $safe_place    Адрес.
-		 * @param string $safe_coords   Координаты `lat,lng`.
-		 */
 		return (string) apply_filters( 'evext_map_embed_url', $url, $safe_provider, $safe_place, $safe_coords );
 	}
 
-	/**
-	 * Формирует прямую ссылку для открытия места в Яндекс или Google-картах.
-	 *
-	 * @param string $place    Адрес или название места.
-	 * @param string $coords   Координаты `lat,lng`.
-	 * @param string $provider Провайдер (`yandex`, `google`, `none`).
-	 * @return string
-	 */
 	public static function build_map_external_url( string $place, string $coords, string $provider ): string {
 		$safe_provider = self::normalize_map_provider( $provider );
 		$safe_coords   = Post_Type::sanitize_coords( $coords );
@@ -337,14 +228,7 @@ final class Frontend {
 	}
 
 	/**
-	 * Формирует HTML одной карточки события.
-	 *
-	 * Используется как при первичном рендере шорткода, так и при AJAX-подгрузке,
-	 * чтобы разметка гарантированно совпадала.
-	 *
-	 * @param WP_Post $post         Объект записи события.
-	 * @param string  $map_provider Провайдер карты (`yandex`, `google`, `none`).
-	 * @return string
+	 * Единый шаблон карточки события для SSR шорткода и AJAX-подгрузки.
 	 */
 	public static function render_event_card( WP_Post $post, string $map_provider = 'yandex' ): string {
 		$iso_date       = (string) get_post_meta( $post->ID, Post_Type::META_DATE, true );
@@ -407,21 +291,11 @@ final class Frontend {
 		<?php
 		$html = (string) ob_get_clean();
 
-		/**
-		 * Фильтр для кастомизации разметки карточки события.
-		 *
-		 * @param string  $html         HTML карточки.
-		 * @param WP_Post $post         Объект записи события.
-		 * @param string  $map_provider Провайдер карты.
-		 */
 		return (string) apply_filters( 'evext_event_card_html', $html, $post, $map_provider );
 	}
 
 	/**
-	 * Обработчик шорткода `[events_list per_page="3" map="yandex|google|none"]`.
-	 *
-	 * @param array<string, mixed>|string $atts Атрибуты шорткода.
-	 * @return string
+	 * @param array<string, mixed>|string $atts
 	 */
 	public function render_shortcode( array|string $atts = array() ): string {
 		$parsed = shortcode_atts(
@@ -452,7 +326,7 @@ final class Frontend {
 					<?php
 					foreach ( $query->posts as $event_post ) {
 						if ( $event_post instanceof WP_Post ) {
-							// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Карточка экранируется внутри render_event_card().
+							// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 							echo self::render_event_card( $event_post, $map_provider );
 						}
 					}

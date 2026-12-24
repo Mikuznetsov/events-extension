@@ -7,7 +7,7 @@ description: >-
   zero-jQuery fetch frontend, and PHP 8.3+/WP 7.2+ security rules.
 ---
 
-# Events Extension — Codex & WPCS Maintenance Skill
+# Events Manager — Codex & WPCS Maintenance Skill
 
 ## Structure
 - `events-extension.php` — bootstrap, constants, guarded `require_once`, activation/deactivation hooks, deferred `evext_maybe_flush_rewrites()`.

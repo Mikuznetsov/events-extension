@@ -1,9 +1,6 @@
 <?php
 /**
- * Регистрация CPT `event`, мета-полей, нативного метабокса и колонок админки.
- *
- * Все операции выполняются исключительно через нативные API ядра WordPress
- * (без ACF, Pods и сторонних библиотек метабоксов).
+ * CPT `event`, мета-поля, метабокс и колонки админки на нативных API WordPress.
  *
  * @package Events_Extension
  */
@@ -20,46 +17,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-/**
- * Класс управления типом записей `event` и его мета-данными.
- */
 final class Post_Type {
 
-	/**
-	 * Слаг кастомного типа записей.
-	 */
-	public const POST_TYPE = 'event';
-
-	/**
-	 * Ключ мета-поля даты события (хранится строго в ISO-формате Y-m-d).
-	 */
-	public const META_DATE = 'event_date';
-
-	/**
-	 * Ключ мета-поля места проведения / адреса.
-	 */
-	public const META_PLACE = 'event_place';
-
-	/**
-	 * Ключ необязательного мета-поля координат `lat,lng` для точного пина на карте.
-	 */
+	public const POST_TYPE   = 'event';
+	public const META_DATE   = 'event_date';
+	public const META_PLACE  = 'event_place';
 	public const META_COORDS = 'event_coords';
 
-	/**
-	 * Действие nonce для сохранения метабокса.
-	 */
 	private const NONCE_ACTION = 'evext_save_event_meta';
+	private const NONCE_FIELD  = 'evext_event_meta_nonce';
 
-	/**
-	 * Имя скрытого поля nonce в форме метабокса.
-	 */
-	private const NONCE_FIELD = 'evext_event_meta_nonce';
-
-	/**
-	 * Подключает все хуки жизненного цикла CPT и административного интерфейса.
-	 *
-	 * @return void
-	 */
 	public function register(): void {
 		add_action( 'init', array( $this, 'register_post_type' ) );
 		add_action( 'init', array( $this, 'register_meta_fields' ), 11 );
@@ -73,14 +40,8 @@ final class Post_Type {
 	}
 
 	/**
-	 * Единый шлюз проверки прав доступа на управление событиями.
-	 *
-	 * По ТЗ работать с CPT могут только Администратор и Редактор.
-	 * Для этого CPT зарегистрирован с capability_type => 'page', а здесь
-	 * дополнительно проверяем `edit_pages` и право на конкретную запись (защита от IDOR).
-	 *
-	 * @param int $post_id ID записи (0 — проверка общего доступа к управлению событиями).
-	 * @return bool
+	 * Единый шлюз проверки прав: управление доступно только ролям с `edit_pages`
+	 * (Admin / Editor) плюс проверка прав на конкретный пост (защита от IDOR).
 	 */
 	public static function user_can_manage( int $post_id = 0 ): bool {
 		$allowed = current_user_can( 'edit_pages' );
@@ -89,23 +50,9 @@ final class Post_Type {
 			$allowed = current_user_can( 'edit_post', $post_id );
 		}
 
-		/**
-		 * Фильтр для переопределения политики прав управления событиями.
-		 *
-		 * @param bool $allowed Итоговое решение о доступе.
-		 * @param int  $post_id ID проверяемого события или 0.
-		 */
 		return (bool) apply_filters( 'evext_user_can_manage', $allowed, $post_id );
 	}
 
-	/**
-	 * Регистрирует кастомный тип записей `event`.
-	 *
-	 * Использует `capability_type => 'page'` и `map_meta_cap => true`, чтобы из коробки
-	 * доступ к созданию/редактированию/удалению был только у ролей Administrator и Editor.
-	 *
-	 * @return void
-	 */
 	public function register_post_type(): void {
 		$labels = array(
 			'name'                  => _x( 'События', 'Post type general name', 'events-extension' ),
@@ -131,10 +78,7 @@ final class Post_Type {
 			'show_ui'         => true,
 			'show_in_menu'    => true,
 			'show_in_rest'    => true,
-			// Отключаем встроенный архив CPT, чтобы правило перезаписи ^events/?$
-			// не перехватывало обычную страницу WordPress со слагом /events/ (где
-			// размещается шорткод [events_list]). Одиночные записи событий при этом
-			// по-прежнему доступны по адресу /events/<slug>/.
+			// Отключаем архив CPT, чтобы правило ^events/?$ не перехватывало страницу /events/ с шорткодом [events_list].
 			'has_archive'     => false,
 			'rewrite'         => array( 'slug' => 'events' ),
 			'menu_position'   => 20,
@@ -148,12 +92,8 @@ final class Post_Type {
 	}
 
 	/**
-	 * Регистрирует мета-поля с валидацией, санитизацией и доступом через REST API.
-	 *
-	 * `show_in_rest => true` требуется для совместимости с блочным редактором
-	 * и Real-Time Collaboration в WordPress 7.x.
-	 *
-	 * @return void
+	 * Регистрация мета-полей с `show_in_rest => true` (нужно для Gutenberg и RTC в WP 7.x)
+	 * и закрытием записи через `auth_callback`.
 	 */
 	public function register_meta_fields(): void {
 		$auth_callback = static function ( bool $allowed, string $meta_key, int $object_id ): bool {
@@ -202,13 +142,8 @@ final class Post_Type {
 	}
 
 	/**
-	 * Строго валидирует и нормализует дату к ISO-формату `Y-m-d`.
-	 *
-	 * Защищает от несуществующих дат вроде `2026-02-31` и любого мусорного ввода.
-	 * Хранение в `Y-m-d` гарантирует точное сравнение `>=` и сортировку в SQL.
-	 *
-	 * @param mixed $value Сырое входное значение.
-	 * @return string Валидная дата `Y-m-d` или пустая строка.
+	 * Валидирует календарную дату и приводит к ISO `Y-m-d` (отсекает мусор и даты вроде `2026-02-31`).
+	 * Хранение в `Y-m-d` нужно для корректного сравнения `>=` и сортировки в SQL.
 	 */
 	public static function sanitize_date( mixed $value ): string {
 		if ( ! is_scalar( $value ) ) {
@@ -238,10 +173,7 @@ final class Post_Type {
 	}
 
 	/**
-	 * Валидирует координаты в формате `lat,lng` (например, `55.7558,37.6173`).
-	 *
-	 * @param mixed $value Сырое входное значение.
-	 * @return string Нормализованная строка `lat,lng` или пустая строка.
+	 * Валидирует координаты `lat,lng` в пределах [-90..90, -180..180].
 	 */
 	public static function sanitize_coords( mixed $value ): string {
 		if ( ! is_scalar( $value ) ) {
@@ -270,11 +202,6 @@ final class Post_Type {
 		return $matches[1] . ',' . $matches[2];
 	}
 
-	/**
-	 * Добавляет нативный метабокс «Детали события» на экран редактирования CPT `event`.
-	 *
-	 * @return void
-	 */
 	public function add_meta_box(): void {
 		add_meta_box(
 			'evext_event_details',
@@ -286,12 +213,6 @@ final class Post_Type {
 		);
 	}
 
-	/**
-	 * Выводит HTML-поля метабокса с CSRF-nonce и экранированием значений.
-	 *
-	 * @param WP_Post $post Текущая редактируемая запись события.
-	 * @return void
-	 */
 	public function render_meta_box( WP_Post $post ): void {
 		wp_nonce_field( self::NONCE_ACTION, self::NONCE_FIELD );
 
@@ -361,14 +282,8 @@ final class Post_Type {
 	}
 
 	/**
-	 * Безопасно сохраняет данные метабокса при сохранении записи `event`.
-	 *
-	 * Проверяет nonce, пропускает автосохранения и ревизии, сверяет права
-	 * через центральный шлюз `user_can_manage( $post_id )`.
-	 *
-	 * @param int     $post_id ID сохраняемой записи.
-	 * @param WP_Post $post    Объект сохраняемой записи.
-	 * @return void
+	 * Сохраняет мета-поля с проверкой CSRF-nonce, пропуском автосохранений/ревизий и проверкой прав.
+	 * Пустые значения удаляются из postmeta, чтобы не плодить пустые строки в БД.
 	 */
 	public function save_meta_box( int $post_id, WP_Post $post ): void {
 		unset( $post );
@@ -392,9 +307,9 @@ final class Post_Type {
 		}
 
 		$fields = array(
-			self::META_DATE   => isset( $_POST['evext_event_date'] ) ? self::sanitize_date( wp_unslash( $_POST['evext_event_date'] ) ) : '',
+			self::META_DATE   => isset( $_POST['evext_event_date'] ) ? self::sanitize_date( sanitize_text_field( wp_unslash( $_POST['evext_event_date'] ) ) ) : '',
 			self::META_PLACE  => isset( $_POST['evext_event_place'] ) ? sanitize_text_field( wp_unslash( $_POST['evext_event_place'] ) ) : '',
-			self::META_COORDS => isset( $_POST['evext_event_coords'] ) ? self::sanitize_coords( wp_unslash( $_POST['evext_event_coords'] ) ) : '',
+			self::META_COORDS => isset( $_POST['evext_event_coords'] ) ? self::sanitize_coords( sanitize_text_field( wp_unslash( $_POST['evext_event_coords'] ) ) ) : '',
 		);
 
 		foreach ( $fields as $meta_key => $meta_value ) {
@@ -407,9 +322,7 @@ final class Post_Type {
 	}
 
 	/**
-	 * Добавляет колонки «Дата события» и «Место проведения» в таблицу списка в админке.
-	 *
-	 * @param array<string, string> $columns Существующие колонки списка.
+	 * @param array<string, string> $columns
 	 * @return array<string, string>
 	 */
 	public function register_admin_columns( array $columns ): array {
@@ -427,16 +340,6 @@ final class Post_Type {
 		return $new_columns;
 	}
 
-	/**
-	 * Заполняет содержимое кастомных колонок в списке событий wp-admin.
-	 *
-	 * Дата хранится в ISO `Y-m-d` ради точной SQL-сортировки, поэтому для вывода
-	 * `дд.мм.гггг` переиспользуем Frontend::format_event_date() без дублирования логики.
-	 *
-	 * @param string $column  Имя колонки.
-	 * @param int    $post_id ID записи события.
-	 * @return void
-	 */
 	public function render_admin_column( string $column, int $post_id ): void {
 		if ( self::META_DATE === $column ) {
 			$raw_date = (string) get_post_meta( $post_id, self::META_DATE, true );
@@ -451,9 +354,7 @@ final class Post_Type {
 	}
 
 	/**
-	 * Делает колонку «Дата события» сортируемой в таблице wp-admin.
-	 *
-	 * @param array<string, string> $columns Список сортируемых колонок.
+	 * @param array<string, string> $columns
 	 * @return array<string, string>
 	 */
 	public function register_sortable_columns( array $columns ): array {
@@ -462,12 +363,6 @@ final class Post_Type {
 		return $columns;
 	}
 
-	/**
-	 * Перенаправляет сортировку в списке CPT `event` в админке на мета-поле даты.
-	 *
-	 * @param WP_Query $query Текущий объект запроса WordPress.
-	 * @return void
-	 */
 	public function handle_admin_sorting( WP_Query $query ): void {
 		if ( ! is_admin() || ! $query->is_main_query() ) {
 			return;

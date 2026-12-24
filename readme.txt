@@ -1,4 +1,4 @@
-=== Events Extension ===
+=== Events Manager ===
 Contributors: mikuznetsov
 Tags: events, shortcode, ajax, maps, custom-post-type
 Requires at least: 7.2
@@ -12,7 +12,7 @@ Native WordPress events plugin with CPT `event`, admin meta box, `[events_list]`
 
 == Description ==
 
-Events Extension adds a custom post type `event` using strictly native WordPress core APIs (no ACF, Pods, or external metabox frameworks).
+Events Manager adds a custom post type `event` using strictly native WordPress core APIs (no ACF, Pods, or external metabox frameworks).
 
 Features:
 * Custom post type `event` manageable by Administrators and Editors only.

@@ -1,0 +1,38 @@
+{
+  "name": "mikuznetsov/events-extension",
+  "description": "WordPress plugin for managing events (CPT event), [events_list] shortcode, AJAX load-more, and Yandex/Google maps.",
+  "type": "wordpress-plugin",
+  "license": "GPL-2.0-or-later",
+  "require": {
+    "php": ">=8.3"
+  },
+  "require-dev": {
+    "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
+    "phpcompatibility/phpcompatibility-wp": "^2.1",
+    "phpstan/extension-installer": "^1.4",
+    "phpstan/phpstan": "^2.1",
+    "szepeviktor/phpstan-wordpress": "^2.0",
+    "wp-coding-standards/wpcs": "^3.1"
+  },
+  "scripts": {
+    "lint": "@php -r \"$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator('.')); foreach ($it as $f) { $p = str_replace('\\\\', '/', $f->getPathname()); if ($f->isFile() && $f->getExtension() === 'php' && !str_contains($p, '/vendor/') && !str_contains($p, '/node_modules/') && !str_contains($p, '/.phpstan.cache/') && !str_contains($p, '/dist/')) { passthru(PHP_BINARY . ' -l ' . escapeshellarg($f->getPathname()), $code); if ($code !== 0) exit($code); } }\"",
+    "cs": "phpcs",
+    "cs-fix": "phpcbf",
+    "stan": "phpstan analyse --memory-limit=512M",
+    "zip": "@php tools/build-zip.php",
+    "check": [
+      "@lint",
+      "@cs",
+      "@stan"
+    ]
+  },
+  "config": {
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true,
+      "phpstan/extension-installer": true
+    },
+    "sort-packages": true
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true
+}

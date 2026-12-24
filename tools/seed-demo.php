@@ -1,6 +1,6 @@
 <?php
 /**
- * Идемпотентный WP-CLI сидер тестовых событий для Events Extension.
+ * Идемпотентный WP-CLI сидер тестовых событий для Events Manager.
  *
  * Запуск из корня WordPress (LocalWP Site Shell):
  * wp eval-file wp-content/plugins/events-extension/tools/seed-demo.php
@@ -147,7 +147,6 @@ foreach ( $evext_demo_events as $evext_event ) {
 	++$evext_created;
 }
 
-// Создаём тестовую страницу /events/, если её ещё нет.
 $evext_page = get_page_by_path( 'events', OBJECT, 'page' );
 
 if ( ! $evext_page ) {

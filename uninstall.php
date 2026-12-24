@@ -1,10 +1,7 @@
 <?php
 /**
- * Очистка служебных данных при удалении плагина Events Extension.
- *
- * Запускается ядром WordPress только при полном удалении плагина из админки.
- * Пользовательские записи CPT `event` по умолчанию НЕ удаляются, чтобы
- * исключить случайную потерю контента (стандарт безопасности WordPress.org).
+ * Очистка служебных опций при удалении плагина.
+ * Записи CPT `event` намеренно сохраняются во избежание потери пользовательского контента.
  *
  * @package Events_Extension
  */
@@ -15,7 +12,6 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
-// Удаляем только служебные опции плагина.
 delete_option( 'evext_rewrite_flush_pending' );
 delete_option( 'evext_version' );
 delete_option( 'rewrite_rules' );
