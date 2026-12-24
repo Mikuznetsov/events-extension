@@ -116,26 +116,23 @@ final class Frontend {
 		$today         = wp_date( 'Y-m-d' );
 
 		$args = array(
-			'post_type'      => Post_Type::POST_TYPE,
-			'post_status'    => 'publish',
-			'posts_per_page' => $safe_per_page,
-			'paged'          => $safe_paged,
-			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-			'meta_key'       => Post_Type::META_DATE,
-			'meta_type'      => 'DATE',
-			'orderby'        => array(
-				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-				'meta_value' => 'ASC',
-				'ID'         => 'ASC',
-			),
+			'post_type'              => Post_Type::POST_TYPE,
+			'post_status'            => 'publish',
+			'posts_per_page'         => $safe_per_page,
+			'paged'                  => $safe_paged,
+			'update_post_term_cache' => false,
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-			'meta_query'     => array(
-				array(
+			'meta_query'             => array(
+				'event_date_clause' => array(
 					'key'     => Post_Type::META_DATE,
 					'value'   => is_string( $today ) ? $today : gmdate( 'Y-m-d' ),
 					'compare' => '>=',
 					'type'    => 'DATE',
 				),
+			),
+			'orderby'                => array(
+				'event_date_clause' => 'ASC',
+				'ID'                => 'ASC',
 			),
 		);
 
@@ -238,7 +235,6 @@ final class Frontend {
 		$embed_url      = self::build_map_embed_url( $place, $coords, $map_provider );
 		$external_url   = self::build_map_external_url( $place, $coords, $map_provider );
 		$title          = get_the_title( $post );
-		$permalink      = get_permalink( $post );
 
 		ob_start();
 		?>
@@ -250,13 +246,7 @@ final class Frontend {
 					</time>
 				<?php endif; ?>
 
-				<h3 class="evext-card__title">
-					<?php if ( is_string( $permalink ) && '' !== $permalink ) : ?>
-						<a href="<?php echo esc_url( $permalink ); ?>"><?php echo esc_html( $title ); ?></a>
-					<?php else : ?>
-						<?php echo esc_html( $title ); ?>
-					<?php endif; ?>
-				</h3>
+				<h3 class="evext-card__title"><?php echo esc_html( $title ); ?></h3>
 
 				<?php if ( '' !== $place ) : ?>
 					<p class="evext-card__place">
@@ -353,8 +343,6 @@ final class Frontend {
 			<?php endif; ?>
 		</section>
 		<?php
-		wp_reset_postdata();
-
 		return (string) ob_get_clean();
 	}
 }

@@ -12,6 +12,4 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
-delete_option( 'evext_rewrite_flush_pending' );
 delete_option( 'evext_version' );
-delete_option( 'rewrite_rules' );

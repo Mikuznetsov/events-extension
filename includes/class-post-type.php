@@ -73,19 +73,20 @@ final class Post_Type {
 		);
 
 		$args = array(
-			'labels'          => $labels,
-			'public'          => true,
-			'show_ui'         => true,
-			'show_in_menu'    => true,
-			'show_in_rest'    => true,
-			// Отключаем архив CPT, чтобы правило ^events/?$ не перехватывало страницу /events/ с шорткодом [events_list].
-			'has_archive'     => false,
-			'rewrite'         => array( 'slug' => 'events' ),
-			'menu_position'   => 20,
-			'menu_icon'       => 'dashicons-calendar-alt',
-			'capability_type' => 'page',
-			'map_meta_cap'    => true,
-			'supports'        => array( 'title', 'editor', 'thumbnail' ),
+			'labels'             => $labels,
+			// У событий нет отдельных single/archive URL — вывод идёт только через шорткод [events_list].
+			'public'             => false,
+			'publicly_queryable' => false,
+			'show_ui'            => true,
+			'show_in_menu'       => true,
+			'show_in_rest'       => true,
+			'has_archive'        => false,
+			'rewrite'            => false,
+			'menu_position'      => 20,
+			'menu_icon'          => 'dashicons-calendar-alt',
+			'capability_type'    => 'page',
+			'map_meta_cap'       => true,
+			'supports'           => array( 'title', 'editor', 'thumbnail' ),
 		);
 
 		register_post_type( self::POST_TYPE, $args );
@@ -160,8 +161,6 @@ final class Post_Type {
 			return '';
 		}
 
-		$clean = sanitize_text_field( $clean );
-
 		$timezone = function_exists( 'wp_timezone' ) ? wp_timezone() : new \DateTimeZone( 'UTC' );
 		$date     = DateTimeImmutable::createFromFormat( '!Y-m-d', $clean, $timezone );
 
@@ -189,8 +188,6 @@ final class Post_Type {
 		if ( 1 !== preg_match( '/^(-?\d{1,3}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)$/', $clean, $matches ) ) {
 			return '';
 		}
-
-		$clean = sanitize_text_field( $clean );
 
 		$lat = (float) $matches[1];
 		$lng = (float) $matches[2];
@@ -220,6 +217,11 @@ final class Post_Type {
 		$event_place  = (string) get_post_meta( $post->ID, self::META_PLACE, true );
 		$event_coords = (string) get_post_meta( $post->ID, self::META_COORDS, true );
 		?>
+		<?php if ( 'publish' === $post->post_status && '' === $event_date ) : ?>
+			<div class="notice notice-warning inline">
+				<p><?php esc_html_e( 'Дата события не заполнена — опубликованная запись не отображается в списке [events_list].', 'events-extension' ); ?></p>
+			</div>
+		<?php endif; ?>
 		<table class="form-table" role="presentation">
 			<tbody>
 				<tr>
@@ -373,9 +375,23 @@ final class Post_Type {
 		}
 
 		if ( self::META_DATE === $query->get( 'orderby' ) ) {
-			$query->set( 'meta_key', self::META_DATE );
-			$query->set( 'meta_type', 'DATE' );
-			$query->set( 'orderby', 'meta_value' );
+			// Связка EXISTS + NOT EXISTS строит LEFT JOIN вместо INNER JOIN,
+			// чтобы черновики и события без заполненной даты не пропадали из таблицы админки при сортировке.
+			$query->set(
+				'meta_query',
+				array(
+					'relation'           => 'OR',
+					'event_date_exists'  => array(
+						'key'  => self::META_DATE,
+						'type' => 'DATE',
+					),
+					'event_date_missing' => array(
+						'key'     => self::META_DATE,
+						'compare' => 'NOT EXISTS',
+					),
+				)
+			);
+			$query->set( 'orderby', 'event_date_exists' );
 		}
 	}
 }

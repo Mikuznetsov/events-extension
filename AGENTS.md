@@ -14,7 +14,7 @@ It registers CPT `event` with native meta fields, admin meta box, `[events_list]
 - Meta keys: `event_date` (ISO `Y-m-d`), `event_place`, `event_coords` (`lat,lng`)
 
 ## Architecture rules (WordPress Codex / WPCS)
-- Strictly follow **WordPress Plugin Handbook** and **WPCS** (`includes/class-*.php`, tabs, spaces inside parens, Yoda conditions, complete PHPDoc blocks).
+- Strictly follow **WordPress Plugin Handbook** and **WPCS** (`includes/class-*.php`, tabs, spaces inside parens, Yoda conditions).
 - Do NOT introduce PSR-4 `src/` layouts, DI containers, ORMs, Composer runtime dependencies, or third-party field plugins (ACF, Pods, Metaboxes).
 - Keep the plugin minimal: `events-extension.php` + `includes/class-post-type.php` + `includes/class-frontend.php` + `includes/class-ajax.php` + `assets/`.
 - Prefer vanilla ES6+ JavaScript (`fetch`) and native WordPress APIs — zero jQuery, no mandatory build step.
@@ -27,7 +27,6 @@ It registers CPT `event` with native meta fields, admin meta box, `[events_list]
 - Sanitize all inputs (`sanitize_text_field`, `absint`, `Post_Type::sanitize_date`, `Post_Type::sanitize_coords`).
 - Escape all outputs (`esc_html`, `esc_attr`, `esc_url`).
 - Use `wp_date()` / `wp_timezone()` for dates — never raw UTC `date()`.
-- Never call `flush_rewrite_rules()` on `init`; use the deferred `EVEXT_REWRITE_OPTION` flag flushed on `wp_loaded`.
 - Enqueue frontend assets strictly when `[events_list]` renders (`defer` strategy).
 
 ## Release & Git rules

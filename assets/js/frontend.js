@@ -64,11 +64,20 @@
 					body,
 				} );
 
-				const payload = await response.json();
+				let payload = null;
+				try {
+					payload = await response.json();
+				} catch {
+					payload = null;
+				}
 
 				if ( ! response.ok || ! payload || ! payload.success || ! payload.data ) {
-					const serverMsg = payload && payload.data && payload.data.message ? payload.data.message : '';
-					throw new Error( serverMsg || i18n.error || 'Error' );
+					const serverMsg = payload && payload.data && typeof payload.data.message === 'string'
+						? payload.data.message
+						: '';
+					const error = new Error( serverMsg || i18n.error || 'Error' );
+					error.isUserFacing = true;
+					throw error;
 				}
 
 				if ( payload.data.html ) {
@@ -86,7 +95,9 @@
 					}
 				}
 			} catch ( err ) {
-				const msg = err instanceof Error && err.message ? err.message : ( i18n.error || 'Error' );
+				const msg = err && err.isUserFacing && err.message
+					? err.message
+					: ( i18n.error || 'Error' );
 				setStatus( statusEl, msg, true );
 				button.disabled = false;
 				button.textContent = i18n.more || 'Показать больше';

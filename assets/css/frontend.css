@@ -48,17 +48,6 @@
 	line-height: 1.3;
 }
 
-.evext-card__title a {
-	color: inherit;
-	text-decoration: none;
-}
-
-.evext-card__title a:hover,
-.evext-card__title a:focus-visible {
-	color: var(--evext-accent);
-	text-decoration: underline;
-}
-
 .evext-card__place {
 	margin: 0;
 	font-size: 0.95rem;

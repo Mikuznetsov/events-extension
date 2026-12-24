@@ -10,7 +10,7 @@ description: >-
 # Events Manager — Codex & WPCS Maintenance Skill
 
 ## Structure
-- `events-extension.php` — bootstrap, constants, guarded `require_once`, activation/deactivation hooks, deferred `evext_maybe_flush_rewrites()`.
+- `events-extension.php` — bootstrap, constants, guarded `require_once`, activation hook.
 - `includes/class-post-type.php` — CPT `event`, `register_post_meta()`, `user_can_manage()` ACL gate, native meta box, admin columns and sorting.
 - `includes/class-frontend.php` — `[events_list]` shortcode, timezone-aware `WP_Query`, Yandex/Google map URL builders, card renderer, conditional `defer` asset loading.
 - `includes/class-ajax.php` — `wp_ajax_evext_load_more` / `wp_ajax_nopriv_evext_load_more` with nonce verification and JSON response.
@@ -25,7 +25,7 @@ description: >-
    - Always route checks through `Post_Type::user_can_manage( $post_id )` (filterable via `evext_user_can_manage`).
 3. **Dates & Pagination:**
    - Store dates strictly as ISO `Y-m-d`; format for display with `Frontend::format_event_date()`.
-   - Keep the deterministic tie-breaker `orderby => [ 'meta_value' => 'ASC', 'ID' => 'ASC' ]` on paginated queries.
+   - Keep the deterministic tie-breaker `orderby => [ 'event_date_clause' => 'ASC', 'ID' => 'ASC' ]` on paginated queries.
 4. **Hooks & Docs:**
    - Prefix every new hook with `evext_` and document it in `README.md`.
 5. **Verification before commit:**
